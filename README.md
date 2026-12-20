@@ -60,3 +60,10 @@ dotnet run --project tests\CoreTests\CoreTests.csproj -c Release
 ```
 
 该测试运行器目前需要 .NET 10 SDK。本次已调整详情页与工作区切换的返回层级；手机实际交互仍需后续真机验证。
+
+## 维护与开发者资料
+
+使用用户配置的模型服务管理对话。当前暂停在 MobileCore Store 分发。
+
+- [贡献指南](CONTRIBUTING.md)
+- [MobileCore 开放 API 与客户端指南](https://github.com/WindowsPhoneBase/MobileCore-Docs-Public)
