@@ -14,7 +14,7 @@
 
 ## 安装
 
-从 [Releases](https://github.com/Jimmyxiao2009/Project-Messages/releases) 下载 ARM 安装 ZIP，按包内 `INSTALL.txt` 操作：在手机开启开发者模式，安装或信任公钥 `.cer`，安装 `Dependencies/ARM` 中的框架依赖，再侧载主 `.appx`；也可使用 Device Portal 部署。依赖必须是 ARM32，ARM64 包不能代替。
+从 [Releases](https://github.com/WPBase-MobileCore/Project-Messages/releases) 下载 ARM 安装 ZIP，按包内 `INSTALL.txt` 操作：在手机开启开发者模式，安装或信任公钥 `.cer`，安装 `Dependencies/ARM` 中的框架依赖，再侧载主 `.appx`；也可使用 Device Portal 部署。依赖必须是 ARM32，ARM64 包不能代替。
 
 当前备份发布版本为 **1.3.17.1**，最低系统声明为 Windows 10 Mobile **10.0.14393.0**。本次发布完成 ARM Release 构建、签名和安装包静态校验，**未进行手机真机安装及交互实测**。
 
@@ -66,7 +66,7 @@ dotnet run --project tests\CoreTests\CoreTests.csproj -c Release
 使用用户配置的模型服务管理对话。当前暂停在 MobileCore Store 分发。
 
 - [贡献指南](CONTRIBUTING.md)
-- [MobileCore 开放 API 与客户端指南](https://github.com/WindowsPhoneBase/MobileCore-Docs-Public)
+- [MobileCore 开放 API 与客户端指南](https://github.com/WPBase-MobileCore/MobileCore-Docs-Public)
 
 ## 许可证
 
