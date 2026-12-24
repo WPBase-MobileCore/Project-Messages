@@ -1,0 +1,46 @@
+name: UWP CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uwp-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    name: Core regression tests
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run Core regression tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [Environment]::SetEnvironmentVariable('Version', $null, 'Process')
+          [Environment]::SetEnvironmentVariable('Ice-Version', $null, 'Process')
+          dotnet run --project tests/CoreTests/CoreTests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  uwp:
+    name: Unsigned UWP packages
+    uses: WPBase-MobileCore/.github/.github/workflows/uwp-ci.yml@8ac6966b172b4ca31c871203d3567fe861ccb272
+    with:
+      project: src/Yanshuai.Messages/Yanshuai.Messages.csproj
+      expected-min-version: 10.0.14393.0
+      architectures: '["ARM", "x86", "x64"]'
+      target-sdk: 10.0.19041.0
+      test-command: './scripts/Prepare-PythonRuntime.ps1'
+      build-script: scripts/Build-Unsigned.ps1
+      build-script-args: '{"Architecture":"{arch}","Configuration":"{configuration}","MSBuild":"{msbuild}","TargetSdk":"{target-sdk}"}'
+      artifact-name: messages
