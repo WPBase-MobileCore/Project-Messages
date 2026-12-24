@@ -1,0 +1,130 @@
+name: Signed ARM release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: signed-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify unsigned ARM package
+    uses: WPBase-MobileCore/.github/.github/workflows/uwp-ci.yml@d1de92fed7adb660e4b9ef229e7feec058db7f8f
+    with:
+      project: src/Yanshuai.Messages/Yanshuai.Messages.csproj
+      expected-min-version: 10.0.14393.0
+      architectures: '["ARM"]'
+      target-sdk: 10.0.19041.0
+      test-command: './scripts/Prepare-PythonRuntime.ps1'
+      build-script: scripts/Build-Unsigned.ps1
+      build-script-args: '["-Architecture", "{arch}", "-Configuration", "{configuration}", "-MSBuild", "{msbuild}", "-TargetSdk", "{target-sdk}"]'
+      artifact-name: messages-release
+
+  sign:
+    name: Sign and publish release assets
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: messages-release-ARM-Release-unsigned
+          path: unsigned
+
+      - name: Sign ARM package and create release assets
+        shell: pwsh
+        env:
+          LOCKWIZARD_PFX_BASE64: ${{ secrets.LOCKWIZARD_PFX_BASE64 }}
+          LOCKWIZARD_PFX_PASSWORD: ${{ secrets.LOCKWIZARD_PFX_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:LOCKWIZARD_PFX_BASE64)) { throw 'Missing LOCKWIZARD_PFX_BASE64 secret.' }
+          if ([string]::IsNullOrWhiteSpace($env:LOCKWIZARD_PFX_PASSWORD)) { throw 'Missing LOCKWIZARD_PFX_PASSWORD secret.' }
+
+          [xml]$sourceManifest = Get-Content -LiteralPath 'src/Yanshuai.Messages/Package.appxmanifest' -Raw
+          $version = [string]$sourceManifest.Package.Identity.Version
+          $publisher = [string]$sourceManifest.Package.Identity.Publisher
+          if ($env:GITHUB_REF_NAME -notlike "v$version-*") {
+            throw "Tag '$($env:GITHUB_REF_NAME)' does not match package version '$version'."
+          }
+
+          $packages = @(Get-ChildItem -LiteralPath unsigned -Recurse -File -Filter '*.appx' |
+            Where-Object { $_.FullName -notmatch '[\\/]Dependencies[\\/]' })
+          if ($packages.Count -ne 1) { throw "Expected one main ARM APPX, found $($packages.Count)." }
+          $appx = $packages[0]
+
+          $pfx = Join-Path $env:RUNNER_TEMP 'lockwizard-release.pfx'
+          $securePassword = ConvertTo-SecureString $env:LOCKWIZARD_PFX_PASSWORD -AsPlainText -Force
+          $certificate = $null
+          $stage = Join-Path $env:RUNNER_TEMP 'messages-install-stage'
+          $dist = Join-Path $env:RUNNER_TEMP 'messages-release-assets'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:LOCKWIZARD_PFX_BASE64))
+            $certificate = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $securePassword)
+            if ($certificate.Subject -cne $publisher) {
+              throw "Signing certificate subject '$($certificate.Subject)' does not match manifest publisher '$publisher'."
+            }
+            $cer = Join-Path $dist 'SigningCertificate.cer'
+            [void][IO.Directory]::CreateDirectory($dist)
+            [void][IO.Directory]::CreateDirectory($stage)
+            [IO.File]::WriteAllBytes($cer, $certificate.Export([Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+              Where-Object { $_.FullName -match '\\x64\\' } |
+              Sort-Object FullName -Descending |
+              Select-Object -First 1
+            if (!$signtool) { throw 'signtool.exe was not found.' }
+            & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:LOCKWIZARD_PFX_PASSWORD $appx.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool sign failed: $LASTEXITCODE" }
+            & $signtool.FullName verify /pa $appx.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed: $LASTEXITCODE" }
+
+            $signedAppx = Join-Path $dist "Yanshuai.Messages_${version}_ARM.appx"
+            Copy-Item -LiteralPath $appx.FullName -Destination $signedAppx
+            Copy-Item -LiteralPath $signedAppx -Destination (Join-Path $stage (Split-Path -Leaf $signedAppx))
+            Copy-Item -LiteralPath $cer -Destination (Join-Path $stage 'SigningCertificate.cer')
+
+            $dependencies = Join-Path $appx.Directory.FullName 'Dependencies\ARM'
+            if (!(Test-Path -LiteralPath $dependencies -PathType Container)) { throw "ARM dependencies were not found: $dependencies" }
+            $stageDependencies = Join-Path $stage 'Dependencies\ARM'
+            [void][IO.Directory]::CreateDirectory($stageDependencies)
+            Copy-Item -Path (Join-Path $dependencies '*') -Destination $stageDependencies -Recurse
+
+            $install = @(
+              "言枢 Messages $version ARM32 sideload",
+              '',
+              '1. Install and trust SigningCertificate.cer on the device.',
+              "2. Install the framework packages from Dependencies\ARM.",
+              "3. Install Yanshuai.Messages_${version}_ARM.appx.",
+              '4. Remove an older package with the same package name before installing if required.',
+              '',
+              "Package identity: com.yanshuai.messages / $publisher",
+              'Python runtime: AlterGate v0.1.0.1-20261101.'
+            ) -join [Environment]::NewLine
+            Set-Content -LiteralPath (Join-Path $stage 'INSTALL.txt') -Value $install -Encoding UTF8
+
+            $zip = Join-Path $dist "Yanshuai.Messages_${version}_ARM-install.zip"
+            Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+            $assets = @($signedAppx, $zip, $cer)
+            $sums = Join-Path $dist "Project-Messages-v${version}-SHA256SUMS.txt"
+            $lines = $assets | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
+            Set-Content -LiteralPath $sums -Value $lines -Encoding ASCII
+
+            gh release create $env:GITHUB_REF_NAME $signedAppx $zip $sums $cer `
+              --repo $env:GITHUB_REPOSITORY `
+              --verify-tag `
+              --title "Project-Messages $version ARM32" `
+              --notes "Signed ARM32 release built from $env:GITHUB_SHA. See the Actions run for validation details."
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }
+          } finally {
+            if ($certificate) { $certificate.Dispose() }
+            Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
+          }
