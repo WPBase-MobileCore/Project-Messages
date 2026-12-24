@@ -1,5 +1,11 @@
 # 言枢 Messages
 
+[![UWP CI](https://github.com/WPBase-MobileCore/Project-Messages/actions/workflows/uwp-ci.yml/badge.svg)](https://github.com/WPBase-MobileCore/Project-Messages/actions/workflows/uwp-ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Issues](https://img.shields.io/github/issues/WPBase-MobileCore/Project-Messages.svg)](https://github.com/WPBase-MobileCore/Project-Messages/issues)
+[![Latest release](https://img.shields.io/github/v/release/WPBase-MobileCore/Project-Messages.svg)](https://github.com/WPBase-MobileCore/Project-Messages/releases)
+
+
 面向 Windows 10 Mobile 的原生 UWP AI 对话客户端，也提供 Windows 桌面调试构建。会话、档案和附件保存在本地工作区；模型服务需要自行配置 API 地址、模型与密钥，本项目不提供默认服务或额度。
 
 ## 当前功能
@@ -16,7 +22,7 @@
 
 从 [Releases](https://github.com/WPBase-MobileCore/Project-Messages/releases) 下载 ARM 安装 ZIP，按包内 `INSTALL.txt` 操作：在手机开启开发者模式，安装或信任公钥 `.cer`，安装 `Dependencies/ARM` 中的框架依赖，再侧载主 `.appx`；也可使用 Device Portal 部署。依赖必须是 ARM32，ARM64 包不能代替。
 
-当前备份发布版本为 **1.3.17.1**，最低系统声明为 Windows 10 Mobile **10.0.14393.0**。本次发布完成 ARM Release 构建、签名和安装包静态校验，**未进行手机真机安装及交互实测**。
+源码清单当前为 **1.3.17.1**，最低系统声明为 Windows 10 Mobile **10.0.14393.0**。GitHub Releases 最新公开版本为 **1.3.17.3**（另有 ARM32 prerelease）；源码清单与已发布版本不同步，安装前请以 Release 页面和包内清单为准。历史发布完成 ARM Release 构建、签名和安装包静态校验，**不代表当前提交已完成手机真机安装及交互实测**。
 
 ## 源码结构
 
@@ -47,7 +53,7 @@ $msbuild = 'C:\Program Files (x86)\Microsoft Visual Studio\2017\Community\MSBuil
     /p:AppxBundle=Never /p:AppxPackageSigningEnabled=false
 ```
 
-上述命令生成未签名包。需要签名时可运行 `tools/Build-AppxBundle.ps1 -Platforms ARM`；它依次构建、签名单架构包并生成 bundle。证书需带私钥且主题与清单 `Publisher` 一致，脚本默认查找 `CN=LockWizard`。产物位于 `src/Yanshuai.Messages/AppPackages/`，手机侧载使用其中的 ARM `.appx`。
+上述命令生成未签名包。需要本地签名时可运行 `tools/Build-AppxBundle.ps1 -Platforms ARM`；它依次构建、签名单架构包并生成 bundle。证书需带私钥且主题与清单 `Publisher` 一致，脚本默认查找 `CN=LockWizard`。正式 tag 发布由独立工作流完成，PR 不执行该脚本。产物位于 `src/Yanshuai.Messages/AppPackages/`，手机侧载使用其中的 ARM `.appx`。
 
 Python 为可选载荷，可通过构建参数 `PyUwpRuntimeDir` 指向 ARM 原生运行时目录。普通克隆缺少该载荷时仍可构建；详情见工程文件中的条件引用说明。
 
@@ -73,4 +79,14 @@ dotnet run --project tests\CoreTests\CoreTests.csproj -c Release
 本项目原创代码及项目文档采用 MIT 许可证。第三方代码、依赖、二进制、素材及商标仍按各自条款处理。对第三方组件的许可、版权声明或提供对应源码的义务继续适用。
 
 - [MIT 许可证](LICENSE)
-- [现有第三方许可声明](src/Yanshuai.Messages/Platform/TinyCC/COPYING)
+
+## 持续集成、贡献与安全
+
+- 支持范围：Windows 10 Mobile 10.0.14393.0 及以上；桌面端用于开发调试。
+- CI 架构：ARM、x86、x64；最低系统版本以 `Package.appxmanifest` 为准。
+- CI 使用 `scripts/Prepare-PythonRuntime.ps1` 下载并校验 AlterGate ARM32 Python 运行时，再由 `scripts/Build-Unsigned.ps1` 构建并核对包身份、最低系统版本及运行时载荷。
+- PR 和 main 推送只构建未签名包。`v*` tag 由独立的 Signed ARM release 工作流使用仓库 secrets 构建、签名并发布；PR 不会访问生产密钥，也不会生成替代证书。
+- 发布入口：[GitHub Releases](https://github.com/WPBase-MobileCore/Project-Messages/releases)；问题与讨论：[Issues](https://github.com/WPBase-MobileCore/Project-Messages/issues)。
+- 贡献前请阅读 [CONTRIBUTING](CONTRIBUTING.md)、[AGENTS](AGENTS.md) 和 [CHANGELOG](CHANGELOG.md)。
+- 安全漏洞请按 [SECURITY](SECURITY.md) 私下报告，不要在公开 issue 中提交凭据或真实用户数据。
+- 代码所有者：[@Jimmyxiao2009](https://github.com/Jimmyxiao2009)。
