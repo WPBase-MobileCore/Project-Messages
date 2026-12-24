@@ -1,9 +1,9 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('ARM', 'x86', 'x64')][string]$Architecture,
-    [Parameter(Mandatory)][ValidateSet('Debug', 'Release')][string]$Configuration,
-    [Parameter(Mandatory)][string]$MSBuild,
-    [Parameter(Mandatory)][string]$TargetSdk
+    [Parameter(Position = 0, Mandatory)][ValidateSet('ARM', 'x86', 'x64')][string]$Architecture,
+    [Parameter(Position = 1, Mandatory)][ValidateSet('Debug', 'Release')][string]$Configuration,
+    [Parameter(Position = 2, Mandatory)][string]$MSBuild,
+    [Parameter(Position = 3, Mandatory)][string]$TargetSdk
 )
 
 $ErrorActionPreference = 'Stop'

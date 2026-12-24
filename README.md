@@ -79,7 +79,6 @@ dotnet run --project tests\CoreTests\CoreTests.csproj -c Release
 本项目原创代码及项目文档采用 MIT 许可证。第三方代码、依赖、二进制、素材及商标仍按各自条款处理。对第三方组件的许可、版权声明或提供对应源码的义务继续适用。
 
 - [MIT 许可证](LICENSE)
-- [现有第三方许可声明](src/Yanshuai.Messages/Platform/TinyCC/COPYING)
 
 ## 持续集成、贡献与安全
 
