@@ -1,0 +1,25 @@
+name: Protected UWP release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: WPBase-MobileCore/.github/.github/workflows/uwp-release.yml@36327ee26902137ad9198056e95c49dede39d95e
+    with:
+      project: src/Yanshuai.Messages/Yanshuai.Messages.csproj
+      architectures: '["ARM", "x86", "x64"]'
+      expected-min-version: 10.0.14393.0
+      publisher: CN=LockWizard
+      artifact-name: messages-release
+      target-sdk: 10.0.19041.0
+      test-command: './scripts/Prepare-PythonRuntime.ps1'
+      build-script: scripts/Build-Unsigned.ps1
+      build-script-args: '{"Architecture":"{arch}","Configuration":"{configuration}","MSBuild":"{msbuild}","TargetSdk":"{target-sdk}"}'
+    secrets:
+      UWP_PFX_BASE64: ${{ secrets.UWP_PFX_BASE64 }}
+      UWP_PFX_PASSWORD: ${{ secrets.UWP_PFX_PASSWORD }}
